@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cricket Game</title>
+<style>
+    body {
+    font-family: 'Arial', sans-serif;
+    background-color: #f0f0f0;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+.game-container {
+    background-color: white;
+    border-radius: 10px;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+    padding: 20px;
+    max-width: 800px;
+    width: 100%;
+    text-align: center;
+}
+
+h1 {
+    color: #1a5276;
+    margin-bottom: 20px;
+}
+
+.game-mode-selector {
+    margin-bottom: 20px;
+}
+
+.game-mode-selector button {
+    background-color: #2980b9;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    margin: 0 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: background-color 0.3s;
+}
+
+.game-mode-selector button:hover {
+    background-color: #3498db;
+}
+
+.match-info {
+    display: flex;
+    justify-content: space-around;
+    margin-bottom: 20px;
+    background-color: #eaf2f8;
+    padding: 15px;
+    border-radius: 5px;
+}
+
+.scoreboard {
+    display: flex;
+    gap: 20px;
+}
+
+.scoreboard div {
+    font-weight: bold;
+    color: #2c3e50;
+}
+
+.target-score {
+    font-weight: bold;
+    color: #e74c3c;
+}
+
+.game-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.pitch {
+    width: 300px;
+    height: 200px;
+    background-color: #27ae60;
+    border: 2px solid #16a085;
+    border-radius: 5px;
+    position: relative;
+    margin-bottom: 20px;
+}
+
+.batsman, .bowler, .ball {
+    position: absolute;
+    border-radius: 50%;
+}
+
+.batsman {
+    width: 30px;
+    height: 30px;
+    background-color: #e74c3c;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.bowler {
+    width: 30px;
+    height: 30px;
+    background-color: #3498db;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.ball {
+    width: 10px;
+    height: 10px;
+    background-color: white;
+    border: 1px solid #333;
+    top: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.controls {
+    width: 100%;
+    margin-top: 20px;
+}
+
+.batting-controls, .bowling-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.batting-controls h3, .bowling-controls h3 {
+    margin: 0 0 10px 0;
+    color: #2c3e50;
+}
+
+.shot-buttons, .direction-buttons, .timing-buttons,
+.delivery-buttons, .line-buttons, .variation-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+button {
+    background-color: #3498db;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background-color 0.3s;
+}
+
+button:hover {
+    background-color: #2980b9;
+}
+
+.commentary {
+    background-color: #f9f9f9;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    padding: 15px;
+    margin-bottom: 20px;
+    min-height: 60px;
+    text-align: left;
+}
+
+.match-result {
+    font-size: 24px;
+    font-weight: bold;
+    color: #e74c3c;
+    margin-bottom: 20px;
+}
+
+.new-game-btn {
+    background-color: #2ecc71;
+    padding: 10px 20px;
+    font-size: 16px;
+}
+
+.new-game-btn:hover {
+    background-color: #27ae60;
+}
+
+.hidden {
+    display: none;
+}
+
+/* Animations */
+@keyframes bowl {
+    0% { top: 50px; }
+    100% { top: 150px; }
+}
+
+@keyframes bat {
+    0% { transform: rotate(0deg); }
+    25% { transform: rotate(-30deg); }
+    50% { transform: rotate(0deg); }
+    75% { transform: rotate(30deg); }
+    100% { transform: rotate(0deg); }
+}
+
+@keyframes ballHit {
+    0% { transform: translateX(-50%) scale(1); opacity: 1; }
+    100% { transform: translateX(calc(-50% + var(--translate-x))) translateY(var(--translate-y)) scale(1.5); opacity: 0; }
+}
+</style>
+</head>
+<body>
+<style>
+.gz-ui{position:fixed;top:10px;left:10px;z-index:99999;display:flex;gap:8px;align-items:center}
+.gz-back{padding:6px 14px;background:rgba(0,0,0,.7);border:1.5px solid #0099ff;border-radius:50px;color:#0099ff;font-family:monospace;font-size:11px;font-weight:700;cursor:pointer;text-decoration:none;display:flex;align-items:center;gap:5px;backdrop-filter:blur(10px);transition:all .2s;letter-spacing:1px}
+.gz-back:hover{background:rgba(0,0,0,.9);transform:translateX(-2px)}
+.gz-sound{width:34px;height:34px;background:rgba(0,0,0,.7);border:1.5px solid #0099ff;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;backdrop-filter:blur(10px);transition:all .2s}
+.gz-sound:hover{background:rgba(0,0,0,.9)}
+.gz-score-flash{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:99998;font-family:"Orbitron",monospace;font-size:3rem;font-weight:900;color:#0099ff;text-shadow:0 0 30px #0099ff;pointer-events:none;opacity:0;transition:all .5s}
+.gz-score-flash.show{transform:translate(-50%,-50%) scale(1.2);opacity:1}
+.gz-score-flash.hide{transform:translate(-50%,-50%) scale(2);opacity:0}
+</style>
+<div class="gz-ui">
+  <a class="gz-back" onclick="history.back()" href="#">← BACK</a>
+  <div class="gz-sound" id="gzSnd" onclick="toggleSound()">🔊</div>
+</div>
+<div class="gz-score-flash" id="gzFlash">+SCORE!</div>
+
+    <div class="game-container">
+        <h1>Cricket Game</h1>
+        
+        <div class="game-mode-selector">
+            <button id="batting-btn">Batting</button>
+            <button id="bowling-btn">Bowling</button>
+        </div>
+        
+        <div class="match-info">
+            <div class="scoreboard">
+                <div>Runs: <span id="runs">0</span></div>
+                <div>Wickets: <span id="wickets">0</span>/10</div>
+                <div>Overs: <span id="overs">0.0</span></div>
+                <div>Balls: <span id="balls">0</span>/6</div>
+            </div>
+            
+            <div class="target-score hidden" id="target-container">
+                Target: <span id="target">0</span>
+            </div>
+        </div>
+        
+        <div class="game-area">
+            <div class="pitch">
+                <div class="batsman"></div>
+                <div class="bowler"></div>
+                <div class="ball hidden"></div>
+            </div>
+            
+            <div class="controls">
+                <div class="batting-controls hidden" id="batting-controls">
+                    <h3>Select Shot:</h3>
+                    <div class="shot-buttons">
+                        <button data-shot="defensive">Defensive</button>
+                        <button data-shot="drive">Drive</button>
+                        <button data-shot="pull">Pull</button>
+                        <button data-shot="sweep">Sweep</button>
+                        <button data-shot="hook">Hook</button>
+                    </div>
+                    <div class="direction-buttons">
+                        <button data-direction="straight">Straight</button>
+                        <button data-direction="offside">Offside</button>
+                        <button data-direction="legside">Legside</button>
+                    </div>
+                    <div class="timing-buttons">
+                        <button data-timing="early">Early</button>
+                        <button data-timing="good">Good</button>
+                        <button data-timing="late">Late</button>
+                    </div>
+                </div>
+                
+                <div class="bowling-controls hidden" id="bowling-controls">
+                    <h3>Select Delivery:</h3>
+                    <div class="delivery-buttons">
+                        <button data-delivery="fast">Fast</button>
+                        <button data-delivery="medium">Medium</button>
+                        <button data-delivery="spin">Spin</button>
+                    </div>
+                    <div class="line-buttons">
+                        <button data-line="good">Good Length</button>
+                        <button data-line="full">Full</button>
+                        <button data-line="short">Short</button>
+                        <button data-line="yorker">Yorker</button>
+                    </div>
+                    <div class="variation-buttons">
+                        <button data-variation="normal">Normal</button>
+                        <button data-variation="swing">Swing</button>
+                        <button data-variation="seam">Seam</button>
+                        <button data-variation="googly">Googly</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="commentary" id="commentary">
+            Welcome to the cricket game! Select Batting or Bowling to begin.
+        </div>
+        
+        <div class="match-result hidden" id="match-result"></div>
+        
+        <button class="new-game-btn hidden" id="new-game-btn">New Game</button>
+    </div>
+    
+    <script >
+document.addEventListener('DOMContentLoaded', () => {
+    const battingBtn = document.getElementById('batting-btn');
+    const bowlingBtn = document.getElementById('bowling-btn');
+    const battingControls = document.getElementById('batting-controls');
+    const bowlingControls = document.getElementById('bowling-controls');
+    const runsDisplay = document.getElementById('runs');
+    const wicketsDisplay = document.getElementById('wickets');
+    const oversDisplay = document.getElementById('overs');
+    const ballsDisplay = document.getElementById('balls');
+    const targetContainer = document.getElementById('target-container');
+    const targetDisplay = document.getElementById('target');
+    const commentary = document.getElementById('commentary');
+    const matchResult = document.getElementById('match-result');
+    const newGameBtn = document.getElementById('new-game-btn');
+    const ball = document.querySelector('.ball');
+
+    let gameState = {
+        mode: null,
+        runs: 0,
+        wickets: 0,
+        overs: 0,
+        balls: 0,
+        target: 0,
+        firstInnings: true,
+        gameOver: false
+    };
+
+    let playerSelection = {
+        shot: null,
+        direction: null,
+        timing: null,
+        delivery: null,
+        line: null,
+        variation: null
+    };
+
+    function initGame() {
+        gameState = {
+            mode: null,
+            runs: 0,
+            wickets: 0,
+            overs: 0,
+            balls: 0,
+            target: 0,
+            firstInnings: true,
+            gameOver: false
+        };
+
+        updateScoreboard();
+        commentary.textContent = "Welcome to the cricket game! Select Batting or Bowling to begin.";
+        matchResult.classList.add('hidden');
+        newGameBtn.classList.add('hidden');
+        targetContainer.classList.add('hidden');
+    }
+
+    function updateScoreboard() {
+        runsDisplay.textContent = gameState.runs;
+        wicketsDisplay.textContent = `${gameState.wickets}/10`;
+        oversDisplay.textContent = `${Math.floor(gameState.balls / 6)}.${gameState.balls % 6}`;
+        ballsDisplay.textContent = `${gameState.balls % 6}/6`;
+
+        if (!gameState.firstInnings) {
+            targetDisplay.textContent = gameState.target;
+            targetContainer.classList.remove('hidden');
+        }
+    }
+
+    function startBatting() {
+        gameState.mode = 'batting';
+        battingControls.classList.remove('hidden');
+        bowlingControls.classList.add('hidden');
+        battingBtn.disabled = true;
+        bowlingBtn.disabled = true;
+        commentary.textContent = gameState.firstInnings
+            ? "You're batting first. Select your shot to face the bowler."
+            : `Chasing ${gameState.target}. Select your shot to face the bowler.`;
+    }
+
+    function startBowling() {
+        gameState.mode = 'bowling';
+        bowlingControls.classList.remove('hidden');
+        battingControls.classList.add('hidden');
+        battingBtn.disabled = true;
+        bowlingBtn.disabled = true;
+        commentary.textContent = gameState.firstInnings
+            ? "You're bowling first. Select your delivery to bowl at the batsman."
+            : `Defending ${gameState.target}. Select your delivery to bowl at the batsman.`;
+    }
+
+    function selectShot(shot) {
+        playerSelection.shot = shot;
+        updateCommentary(`Selected shot: ${shot}`);
+    }
+
+    function selectDirection(direction) {
+        playerSelection.direction = direction;
+        updateCommentary(`Selected direction: ${direction}`);
+    }
+
+    function selectTiming(timing) {
+        playerSelection.timing = timing;
+        updateCommentary(`Selected timing: ${timing}`);
+        if (playerSelection.shot && playerSelection.direction && playerSelection.timing) {
+            playBall();
+        }
+    }
+
+    function selectDelivery(delivery) {
+        playerSelection.delivery = delivery;
+        updateCommentary(`Selected delivery: ${delivery}`);
+    }
+
+    function selectLine(line) {
+        playerSelection.line = line;
+        updateCommentary(`Selected line: ${line}`);
+    }
+
+    function selectVariation(variation) {
+        playerSelection.variation = variation;
+        updateCommentary(`Selected variation: ${variation}`);
+        if (playerSelection.delivery && playerSelection.line && playerSelection.variation) {
+            bowlBall();
+        }
+    }
+
+    function bowlBall() {
+        ball.classList.remove('hidden');
+        ball.style.animation = 'bowl 0.5s forwards';
+
+        setTimeout(() => {
+            ball.style.animation = '';
+            ball.classList.add('hidden');
+
+            if (gameState.mode === 'bowling') {
+                computerPlayShot();
+            }
+
+            resetSelections();
+        }, 500);
+    }
+
+    function computerPlayShot() {
+        const shotTypes = ['defensive', 'drive', 'pull', 'sweep', 'hook'];
+        const directions = ['straight', 'offside', 'legside'];
+        const timings = ['early', 'good', 'late'];
+
+        const shot = shotTypes[Math.floor(Math.random() * shotTypes.length)];
+        const direction = directions[Math.floor(Math.random() * directions.length)];
+        const timing = timings[Math.floor(Math.random() * timings.length)];
+
+        const outcome = calculateOutcome(
+            playerSelection.delivery,
+            playerSelection.line,
+            playerSelection.variation,
+            shot,
+            direction,
+            timing
+        );
+
+        updateCommentary(`Batsman plays a ${shot} to the ${direction}... ${outcome.message}`);
+        processOutcome(outcome);
+    }
+
+    function playBall() {
+        const batsman = document.querySelector('.batsman');
+        batsman.style.animation = 'bat 0.5s forwards';
+
+        setTimeout(() => {
+            batsman.style.animation = '';
+            if (gameState.mode === 'batting') {
+                computerBowlBall();
+            }
+        }, 500);
+    }
+
+    function computerBowlBall() {
+        const deliveryTypes = ['fast', 'medium', 'spin'];
+        const lines = ['good', 'full', 'short', 'yorker'];
+        const variations = ['normal', 'swing', 'seam', 'googly'];
+
+        const delivery = deliveryTypes[Math.floor(Math.random() * deliveryTypes.length)];
+        const line = lines[Math.floor(Math.random() * lines.length)];
+        const variation = variations[Math.floor(Math.random() * variations.length)];
+
+        const outcome = calculateOutcome(
+            delivery,
+            line,
+            variation,
+            playerSelection.shot,
+            playerSelection.direction,
+            playerSelection.timing
+        );
+
+        updateCommentary(`Bowler delivers a ${variation} ${delivery} ball on a ${line} line... ${outcome.message}`);
+        processOutcome(outcome);
+    }
+
+    function calculateOutcome(delivery, line, variation, shot, direction, timing) {
+        let runs = 0;
+        let isWicket = false;
+        let message = "";
+        let effectiveness = 0.5;
+
+        if (timing === 'good') effectiveness += 0.3;
+        else if (timing === 'early' || timing === 'late') effectiveness -= 0.2;
+
+        if (delivery === 'fast' && (shot === 'pull' || shot === 'hook')) effectiveness += 0.1;
+        if (delivery === 'spin' && (shot === 'sweep' || shot === 'drive')) effectiveness += 0.1;
+
+        if (line === 'yorker' && shot !== 'defensive') effectiveness -= 0.2;
+        if (line === 'short' && (shot === 'pull' || shot === 'hook')) effectiveness += 0.2;
+
+        const random = Math.random();
+
+        if (random < 0.05) {
+            isWicket = true;
+            const wicketTypes = ["Bowled!", "Caught!", "LBW!", "Stumped!", "Hit wicket!"];
+            message = wicketTypes[Math.floor(Math.random() * wicketTypes.length)];
+        } else if (random < 0.1 + (1 - effectiveness) * 0.3) {
+            message = "Dot ball";
+        } else {
+            if (effectiveness > 0.8 && random > 0.9) {
+                runs = 6;
+                message = "SIX!";
+            } else if (effectiveness > 0.7 && random > 0.8) {
+                runs = 4;
+                message = "FOUR!";
+            } else if (effectiveness > 0.6) {
+                runs = Math.floor(Math.random() * 3) + 1;
+                message = `${runs} run${runs > 1 ? 's' : ''}`;
+            } else {
+                runs = Math.floor(Math.random() * 2) + 1;
+                message = `${runs} run${runs > 1 ? 's' : ''}`;
+            }
+        }
+
+        return { runs, isWicket, message };
+    }
+
+    function processOutcome(outcome) {
+        gameState.balls++;
+        if (gameState.balls % 6 === 0) gameState.overs++;
+
+        if (outcome.isWicket) {
+            gameState.wickets++;
+            if (gameState.wickets >= 10) {
+                endInnings();
+                return;
+            }
+        } else {
+            gameState.runs += outcome.runs;
+            if (!gameState.firstInnings && gameState.runs >= gameState.target) {
+                endMatch(true);
+                return;
+            }
+        }
+
+        updateScoreboard();
+
+        setTimeout(() => {
+            if (!gameState.gameOver) {
+                commentary.textContent = gameState.mode === 'batting'
+                    ? "Select your shot for the next ball."
+                    : "Select your delivery for the next ball.";
+            }
+        }, 1500);
+    }
+
+    function endInnings() {
+        if (gameState.firstInnings) {
+            gameState.target = gameState.runs + 1;
+            gameState.firstInnings = false;
+            gameState.runs = 0;
+            gameState.wickets = 0;
+            gameState.overs = 0;
+            gameState.balls = 0;
+            updateScoreboard();
+
+            commentary.textContent = `End of first innings! You scored ${gameState.target - 1}. Now ${gameState.mode === 'batting' ? 'bowl' : 'bat'} to ${gameState.mode === 'batting' ? 'defend' : 'chase'} the target.`;
+
+            if (gameState.mode === 'batting') startBowling();
+            else startBatting();
+        } else {
+            endMatch(false);
+        }
+    }
+
+    function endMatch(isWin) {
+        gameState.gameOver = true;
+        matchResult.textContent = isWin
+            ? "You won the match!"
+            : gameState.mode === 'batting'
+                ? `You lost by ${gameState.target - gameState.runs - 1} runs.`
+                : `You won by ${10 - gameState.wickets} wickets!`;
+
+        matchResult.classList.remove('hidden');
+        newGameBtn.classList.remove('hidden');
+    }
+
+    function resetSelections() {
+        playerSelection = {
+            shot: null,
+            direction: null,
+            timing: null,
+            delivery: null,
+            line: null,
+            variation: null
+        };
+    }
+
+    function updateCommentary(text) {
+        commentary.textContent = text;
+    }
+
+    battingBtn.addEventListener('click', startBatting);
+    bowlingBtn.addEventListener('click', startBowling);
+    newGameBtn.addEventListener('click', initGame);
+
+    document.querySelectorAll('[data-shot]').forEach(btn => btn.addEventListener('click', () => selectShot(btn.dataset.shot)));
+    document.querySelectorAll('[data-direction]').forEach(btn => btn.addEventListener('click', () => selectDirection(btn.dataset.direction)));
+    document.querySelectorAll('[data-timing]').forEach(btn => btn.addEventListener('click', () => selectTiming(btn.dataset.timing)));
+
+    document.querySelectorAll('[data-delivery]').forEach(btn => btn.addEventListener('click', () => selectDelivery(btn.dataset.delivery)));
+    document.querySelectorAll('[data-line]').forEach(btn => btn.addEventListener('click', () => selectLine(btn.dataset.line)));
+    document.querySelectorAll('[data-variation]').forEach(btn => btn.addEventListener('click', () => selectVariation(btn.dataset.variation)));
+
+    initGame();
+});
+
+    </script>
+
+<script>
+// === GAMEZONE SOUND SYSTEM ===
+var gzMuted = false;
+var gzAudioCtx = null;
+
+function getAudioCtx() {
+  if (!gzAudioCtx) {
+    try { gzAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return gzAudioCtx;
+}
+
+function gzBeep(freq, dur, type, vol) {
+  if (gzMuted) return;
+  var ac = getAudioCtx();
+  if (!ac) return;
+  var osc = ac.createOscillator();
+  var gain = ac.createGain();
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq || 440, ac.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ac.currentTime + dur);
+  gain.gain.setValueAtTime((vol || 0.3), ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  osc.start(ac.currentTime);
+  osc.stop(ac.currentTime + dur);
+}
+
+function gzPlayScore() { gzBeep(800, 0.15, 'square', 0.2); setTimeout(function(){ gzBeep(1200, 0.2, 'square', 0.15); }, 100); }
+function gzPlayHit() { gzBeep(200, 0.1, 'sawtooth', 0.3); }
+function gzPlayDie() { gzBeep(400, 0.3, 'sawtooth', 0.4); setTimeout(function(){ gzBeep(200, 0.5, 'sawtooth', 0.3); }, 200); }
+function gzPlayJump() { gzBeep(600, 0.1, 'sine', 0.2); gzBeep(900, 0.15, 'sine', 0.15); }
+function gzPlayWin() { [500,600,700,900,1100].forEach(function(f,i){ setTimeout(function(){ gzBeep(f,0.2,'sine',0.25); },i*100); }); }
+function gzPlayClick() { gzBeep(600, 0.05, 'square', 0.15); }
+
+function toggleSound() {
+  gzMuted = !gzMuted;
+  document.getElementById('gzSnd').textContent = gzMuted ? '🔇' : '🔊';
+}
+
+function gzFlashScore(text) {
+  var el = document.getElementById('gzFlash');
+  if (!el) return;
+  el.textContent = text || '+SCORE!';
+  el.className = 'gz-score-flash show';
+  setTimeout(function(){ el.className = 'gz-score-flash hide'; }, 600);
+}
+<\/script>
+</body>
+</html>

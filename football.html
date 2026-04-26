@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Football Game</title>
+    <style>
+        body {
+    font-family: Arial, sans-serif;
+    background-color: #2ecc71;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+.game-container {
+    background-color: #27ae60;
+    border-radius: 10px;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+    padding: 20px;
+    text-align: center;
+    max-width: 840px;
+}
+
+h1 {
+    color: white;
+    margin-top: 0;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+#game-canvas {
+    background-color: #2ecc71;
+    border: 2px solid #27ae60;
+    border-radius: 5px;
+    display: block;
+    margin: 0 auto;
+}
+
+.controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 15px;
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    background-color: #16a085;
+    padding: 10px;
+    border-radius: 5px;
+}
+
+button {
+    background-color: #e74c3c;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+button:hover {
+    background-color: #c0392b;
+}
+
+.instructions {
+    margin-top: 15px;
+    color: white;
+    font-style: italic;
+}
+    </style>
+    </head>
+<body>
+<style>
+.gz-ui{position:fixed;top:10px;left:10px;z-index:99999;display:flex;gap:8px;align-items:center}
+.gz-back{padding:6px 14px;background:rgba(0,0,0,.7);border:1.5px solid #00cc55;border-radius:50px;color:#00cc55;font-family:monospace;font-size:11px;font-weight:700;cursor:pointer;text-decoration:none;display:flex;align-items:center;gap:5px;backdrop-filter:blur(10px);transition:all .2s;letter-spacing:1px}
+.gz-back:hover{background:rgba(0,0,0,.9);transform:translateX(-2px)}
+.gz-sound{width:34px;height:34px;background:rgba(0,0,0,.7);border:1.5px solid #00cc55;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;backdrop-filter:blur(10px);transition:all .2s}
+.gz-sound:hover{background:rgba(0,0,0,.9)}
+.gz-score-flash{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:99998;font-family:"Orbitron",monospace;font-size:3rem;font-weight:900;color:#00cc55;text-shadow:0 0 30px #00cc55;pointer-events:none;opacity:0;transition:all .5s}
+.gz-score-flash.show{transform:translate(-50%,-50%) scale(1.2);opacity:1}
+.gz-score-flash.hide{transform:translate(-50%,-50%) scale(2);opacity:0}
+</style>
+<div class="gz-ui">
+  <a class="gz-back" onclick="history.back()" href="#">← BACK</a>
+  <div class="gz-sound" id="gzSnd" onclick="toggleSound()">🔊</div>
+</div>
+<div class="gz-score-flash" id="gzFlash">+SCORE!</div>
+
+    <div class="game-container">
+        <h1>Football</h1>
+        <canvas id="game-canvas" width="800" height="500"></canvas>
+        <div class="controls">
+            <div>Home: <span id="home-score">0</span></div>
+            <div>Away: <span id="away-score">0</span></div>
+            <div>Time: <span id="time">0:00</span>/2:00</div>
+            <button id="new-game-btn">New Game</button>
+        </div>
+        <div class="instructions">
+            <p>Arrow keys to move, Space to shoot. Play as the home team (blue).</p>
+        </div>
+    </div>
+    <script>
+document.addEventListener('DOMContentLoaded', () => {
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const homeScoreDisplay = document.getElementById('home-score');
+    const awayScoreDisplay = document.getElementById('away-score');
+    const timeDisplay = document.getElementById('time');
+    const newGameBtn = document.getElementById('new-game-btn');
+
+    // Game state
+    let homeScore = 0;
+    let awayScore = 0;
+    let gameTime = 0;
+    let gameActive = false;
+    let animationId;
+
+    // Field dimensions
+    const field = {
+        width: canvas.width,
+        height: canvas.height,
+        center: { x: canvas.width / 2, y: canvas.height / 2 },
+        goalWidth: 100,
+        goalHeight: 20
+    };
+
+    // Player
+    const player = {
+        x: 100,
+        y: canvas.height / 2,
+        radius: 15,
+        color: '#3498db',
+        speed: 5,
+        vx: 0,
+        vy: 0,
+        isShooting: false,
+        shootPower: 0
+    };
+
+    // Ball
+    const ball = {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        radius: 10,
+        color: 'white',
+        vx: 0,
+        vy: 0
+    };
+
+    // Opponent
+    const opponent = {
+        x: canvas.width - 100,
+        y: canvas.height / 2,
+        radius: 15,
+        color: '#e74c3c',
+        speed: 3,
+        vx: 0,
+        vy: 0
+    };
+
+    // Initialize game
+    function initGame() {
+        homeScore = 0;
+        awayScore = 0;
+        gameTime = 0;
+        homeScoreDisplay.textContent = homeScore;
+        awayScoreDisplay.textContent = awayScore;
+        timeDisplay.textContent = '0:00';
+        
+        // Reset positions
+        player.x = 100;
+        player.y = canvas.height / 2;
+        player.vx = 0;
+        player.vy = 0;
+        
+        opponent.x = canvas.width - 100;
+        opponent.y = canvas.height / 2;
+        opponent.vx = 0;
+        opponent.vy = 0;
+        
+        ball.x = canvas.width / 2;
+        ball.y = canvas.height / 2;
+        ball.vx = 0;
+        ball.vy = 0;
+        
+        gameActive = true;
+        gameLoop();
+    }
+
+    // Draw field
+    function drawField() {
+        // Grass
+        ctx.fillStyle = '#2ecc71';
+        ctx.fillRect(0, 0, field.width, field.height);
+        
+        // Field markings
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth = 2;
+        
+        // Outer border
+        ctx.strokeRect(20, 20, field.width - 40, field.height - 40);
+        
+        // Center line
+        ctx.beginPath();
+        ctx.moveTo(field.center.x, 20);
+        ctx.lineTo(field.center.x, field.height - 20);
+        ctx.stroke();
+        
+        // Center circle
+        ctx.beginPath();
+        ctx.arc(field.center.x, field.center.y, 70, 0, Math.PI * 2);
+        ctx.stroke();
+        
+        // Center spot
+        ctx.beginPath();
+        ctx.arc(field.center.x, field.center.y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+        
+        // Goals
+        ctx.fillStyle = 'white';
+        // Home goal
+        ctx.fillRect(20, (field.height - field.goalWidth) / 2, field.goalHeight, field.goalWidth);
+        // Away goal
+        ctx.fillRect(field.width - 20 - field.goalHeight, (field.height - field.goalWidth) / 2, field.goalHeight, field.goalWidth);
+    }
+
+    // Draw player
+    function drawPlayer(p) {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Player number
+        ctx.fillStyle = 'white';
+        ctx.font = '12px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('7', p.x, p.y);
+    }
+
+    // Draw ball
+    function drawBall() {
+        ctx.fillStyle = ball.color;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Ball pattern
+        ctx.strokeStyle = 'black';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    // Update game state
+    function update() {
+        // Update player position
+        player.x += player.vx;
+        player.y += player.vy;
+        
+        // Keep player in bounds
+        player.x = Math.max(30, Math.min(player.x, field.width - 30));
+        player.y = Math.max(30, Math.min(player.y, field.height - 30));
+        
+        // Update opponent position (simple AI)
+        const dx = ball.x - opponent.x;
+        const dy = ball.y - opponent.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        
+        if (distance > 50) {
+            opponent.vx = (dx / distance) * opponent.speed;
+            opponent.vy = (dy / distance) * opponent.speed;
+        } else {
+            opponent.vx = 0;
+            opponent.vy = 0;
+        }
+        
+        opponent.x += opponent.vx;
+        opponent.y += opponent.vy;
+        
+        // Keep opponent in bounds
+        opponent.x = Math.max(30, Math.min(opponent.x, field.width - 30));
+        opponent.y = Math.max(30, Math.min(opponent.y, field.height - 30));
+        
+        // Update ball position
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+        
+        // Apply friction
+        ball.vx *= 0.98;
+        ball.vy *= 0.98;
+        
+        // Ball collision with walls
+        if (ball.x - ball.radius < 20 || ball.x + ball.radius > field.width - 20) {
+            ball.vx = -ball.vx * 0.8;
+        }
+        if (ball.y - ball.radius < 20 || ball.y + ball.radius > field.height - 20) {
+            ball.vy = -ball.vy * 0.8;
+        }
+        
+        // Check player collision with ball
+        const playerDist = Math.sqrt((player.x - ball.x) ** 2 + (player.y - ball.y) ** 2);
+        if (playerDist < player.radius + ball.radius) {
+            const angle = Math.atan2(ball.y - player.y, ball.x - player.x);
+            const power = player.isShooting ? player.shootPower : 3;
+            
+            ball.vx = Math.cos(angle) * power;
+            ball.vy = Math.sin(angle) * power;
+        }
+        
+        // Check opponent collision with ball
+        const opponentDist = Math.sqrt((opponent.x - ball.x) ** 2 + (opponent.y - ball.y) ** 2);
+        if (opponentDist < opponent.radius + ball.radius) {
+            const angle = Math.atan2(ball.y - opponent.y, ball.x - opponent.x);
+            ball.vx = Math.cos(angle) * 3;
+            ball.vy = Math.sin(angle) * 3;
+        }
+        
+        // Check goals
+        // Home goal (right side)
+        if (ball.x + ball.radius > field.width - 20 && 
+            ball.y > (field.height - field.goalWidth) / 2 && 
+            ball.y < (field.height + field.goalWidth) / 2) {
+            homeScore++;
+            homeScoreDisplay.textContent = homeScore;
+            resetAfterGoal();
+        }
+        
+        // Away goal (left side)
+        if (ball.x - ball.radius < 20 + field.goalHeight && 
+            ball.y > (field.height - field.goalWidth) / 2 && 
+            ball.y < (field.height + field.goalWidth) / 2) {
+            awayScore++;
+            awayScoreDisplay.textContent = awayScore;
+            resetAfterGoal();
+        }
+        
+        // Update game time
+        gameTime += 1/60;
+        const minutes = Math.floor(gameTime / 60);
+        const seconds = Math.floor(gameTime % 60);
+        timeDisplay.textContent = `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        
+        // End game after 2 minutes
+        if (gameTime >= 120) {
+            gameActive = false;
+            let result;
+            if (homeScore > awayScore) {
+                result = "You win!";
+            } else if (awayScore > homeScore) {
+                result = "You lose!";
+            } else {
+                result = "Draw!";
+            }
+            alert(`Match ended! ${result} Final score: ${homeScore}-${awayScore}`);
+        }
+    }
+
+    function resetAfterGoal() {
+        // Reset positions
+        player.x = 100;
+        player.y = field.height / 2;
+        player.vx = 0;
+        player.vy = 0;
+        
+        opponent.x = field.width - 100;
+        opponent.y = field.height / 2;
+        opponent.vx = 0;
+        opponent.vy = 0;
+        
+        ball.x = field.center.x;
+        ball.y = field.center.y;
+        ball.vx = 0;
+        ball.vy = 0;
+    }
+
+    // Game loop
+    function gameLoop() {
+        if (gameActive) {
+            update();
+            drawField();
+            drawPlayer(player);
+            drawPlayer(opponent);
+            drawBall();
+            
+            animationId = requestAnimationFrame(gameLoop);
+        }
+    }
+
+    // Keyboard controls
+    const keys = {};
+    document.addEventListener('keydown', (e) => {
+        keys[e.key] = true;
+        
+        // Space to shoot
+        if (e.key === ' ' && !player.isShooting) {
+            player.isShooting = true;
+            player.shootPower = 0;
+        }
+    });
+    
+    document.addEventListener('keyup', (e) => {
+        keys[e.key] = false;
+        
+        // Release space to shoot
+        if (e.key === ' ' && player.isShooting) {
+            player.isShooting = false;
+            
+            // Calculate direction to ball
+            const dx = ball.x - player.x;
+            const dy = ball.y - player.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            if (distance < 100) {
+                const angle = Math.atan2(dy, dx);
+                ball.vx = Math.cos(angle) * (5 + player.shootPower / 5);
+                ball.vy = Math.sin(angle) * (5 + player.shootPower / 5);
+            }
+        }
+    });
+
+    // Handle player movement
+    function handleInput() {
+        player.vx = 0;
+        player.vy = 0;
+        
+        if (keys['ArrowLeft']) player.vx = -player.speed;
+        if (keys['ArrowRight']) player.vx = player.speed;
+        if (keys['ArrowUp']) player.vy = -player.speed;
+        if (keys['ArrowDown']) player.vy = player.speed;
+        
+        // Normalize diagonal movement
+        if (player.vx !== 0 && player.vy !== 0) {
+            player.vx *= 0.7;
+            player.vy *= 0.7;
+        }
+        
+        // Increase shoot power while holding space
+        if (player.isShooting) {
+            player.shootPower = Math.min(player.shootPower + 1, 20);
+        }
+    }
+
+    // Input loop
+    function inputLoop() {
+        handleInput();
+        requestAnimationFrame(inputLoop);
+    }
+
+    // Event listeners
+    newGameBtn.addEventListener('click', initGame);
+
+    // Start input loop
+    inputLoop();
+
+    // Initialize game
+    initGame();
+});
+    </script>
+
+<script>
+// === GAMEZONE SOUND SYSTEM ===
+var gzMuted = false;
+var gzAudioCtx = null;
+
+function getAudioCtx() {
+  if (!gzAudioCtx) {
+    try { gzAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return gzAudioCtx;
+}
+
+function gzBeep(freq, dur, type, vol) {
+  if (gzMuted) return;
+  var ac = getAudioCtx();
+  if (!ac) return;
+  var osc = ac.createOscillator();
+  var gain = ac.createGain();
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq || 440, ac.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ac.currentTime + dur);
+  gain.gain.setValueAtTime((vol || 0.3), ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  osc.start(ac.currentTime);
+  osc.stop(ac.currentTime + dur);
+}
+
+function gzPlayScore() { gzBeep(800, 0.15, 'square', 0.2); setTimeout(function(){ gzBeep(1200, 0.2, 'square', 0.15); }, 100); }
+function gzPlayHit() { gzBeep(200, 0.1, 'sawtooth', 0.3); }
+function gzPlayDie() { gzBeep(400, 0.3, 'sawtooth', 0.4); setTimeout(function(){ gzBeep(200, 0.5, 'sawtooth', 0.3); }, 200); }
+function gzPlayJump() { gzBeep(600, 0.1, 'sine', 0.2); gzBeep(900, 0.15, 'sine', 0.15); }
+function gzPlayWin() { [500,600,700,900,1100].forEach(function(f,i){ setTimeout(function(){ gzBeep(f,0.2,'sine',0.25); },i*100); }); }
+function gzPlayClick() { gzBeep(600, 0.05, 'square', 0.15); }
+
+function toggleSound() {
+  gzMuted = !gzMuted;
+  document.getElementById('gzSnd').textContent = gzMuted ? '🔇' : '🔊';
+}
+
+function gzFlashScore(text) {
+  var el = document.getElementById('gzFlash');
+  if (!el) return;
+  el.textContent = text || '+SCORE!';
+  el.className = 'gz-score-flash show';
+  setTimeout(function(){ el.className = 'gz-score-flash hide'; }, 600);
+}
+<\/script>
+</body>
+</html>

@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Air Hockey Game</title>
+    <style>
+        body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+    background-color: #f0f0f0;
+}
+
+.game-container {
+    text-align: center;
+    background-color: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+h1 {
+    color: #2c3e50;
+    margin-top: 0;
+}
+
+.scoreboard {
+    display: flex;
+    justify-content: space-around;
+    margin: 10px 0;
+    font-size: 1.2em;
+    font-weight: bold;
+}
+
+canvas {
+    background-color: #3498db;
+    border-radius: 5px;
+    display: block;
+    margin: 0 auto;
+    border: 2px solid #2c3e50;
+}
+
+.controls {
+    margin-top: 15px;
+}
+
+button {
+    background-color: #2c3e50;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 1em;
+    transition: background-color 0.3s;
+}
+
+button:hover {
+    background-color: #1a252f;
+}
+    </style>
+</head>
+<body>
+<style>
+.gz-ui{position:fixed;top:10px;left:10px;z-index:99999;display:flex;gap:8px;align-items:center}
+.gz-back{padding:6px 14px;background:rgba(0,0,0,.7);border:1.5px solid #00ddff;border-radius:50px;color:#00ddff;font-family:monospace;font-size:11px;font-weight:700;cursor:pointer;text-decoration:none;display:flex;align-items:center;gap:5px;backdrop-filter:blur(10px);transition:all .2s;letter-spacing:1px}
+.gz-back:hover{background:rgba(0,0,0,.9);transform:translateX(-2px)}
+.gz-sound{width:34px;height:34px;background:rgba(0,0,0,.7);border:1.5px solid #00ddff;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;backdrop-filter:blur(10px);transition:all .2s}
+.gz-sound:hover{background:rgba(0,0,0,.9)}
+.gz-score-flash{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:99998;font-family:"Orbitron",monospace;font-size:3rem;font-weight:900;color:#00ddff;text-shadow:0 0 30px #00ddff;pointer-events:none;opacity:0;transition:all .5s}
+.gz-score-flash.show{transform:translate(-50%,-50%) scale(1.2);opacity:1}
+.gz-score-flash.hide{transform:translate(-50%,-50%) scale(2);opacity:0}
+</style>
+<div class="gz-ui">
+  <a class="gz-back" onclick="history.back()" href="#">← BACK</a>
+  <div class="gz-sound" id="gzSnd" onclick="toggleSound()">🔊</div>
+</div>
+<div class="gz-score-flash" id="gzFlash">+SCORE!</div>
+
+    <div class="game-container">
+        <h1>Air Hockey</h1>
+        <div class="scoreboard">
+            <div class="player-score">Player: 0</div>
+            <div class="computer-score">Computer: 0</div>
+        </div>
+        <canvas id="hockeyCanvas" width="600" height="400"></canvas>
+        <div class="controls">
+            <p>Use mouse to move your paddle</p>
+            <button id="resetBtn">Reset Game</button>
+        </div>
+    </div>
+    <script >
+const canvas = document.getElementById('hockeyCanvas');
+const ctx = canvas.getContext('2d');
+const playerScoreElement = document.querySelector('.player-score');
+const computerScoreElement = document.querySelector('.computer-score');
+const resetBtn = document.getElementById('resetBtn');
+
+// Game elements
+const paddleWidth = 15;
+const paddleHeight = 80;
+const ballRadius = 10;
+
+// Player paddle
+const playerPaddle = {
+    x: 10,
+    y: canvas.height / 2 - paddleHeight / 2,
+    width: paddleWidth,
+    height: paddleHeight,
+    dy: 0,
+    speed: 8
+};
+
+// Computer paddle
+const computerPaddle = {
+    x: canvas.width - paddleWidth - 10,
+    y: canvas.height / 2 - paddleHeight / 2,
+    width: paddleWidth,
+    height: paddleHeight,
+    dy: 0,
+    speed: 5
+};
+
+// Ball
+const ball = {
+    x: canvas.width / 2,
+    y: canvas.height / 2,
+    radius: ballRadius,
+    dx: 4,
+    dy: 4
+};
+
+// Scores
+let playerScore = 0;
+let computerScore = 0;
+
+// Mouse position tracking
+let mouseY = 0;
+
+// Event listeners
+canvas.addEventListener('mousemove', movePaddle);
+resetBtn.addEventListener('click', resetGame);
+
+function movePaddle(e) {
+    const rect = canvas.getBoundingClientRect();
+    mouseY = e.clientY - rect.top - playerPaddle.height / 2;
+}
+
+function resetGame() {
+    playerScore = 0;
+    computerScore = 0;
+    playerScoreElement.textContent = `Player: ${playerScore}`;
+    computerScoreElement.textContent = `Computer: ${computerScore}`;
+    resetBall();
+}
+
+function resetBall() {
+    ball.x = canvas.width / 2;
+    ball.y = canvas.height / 2;
+    ball.dx = 4 * (Math.random() > 0.5 ? 1 : -1);
+    ball.dy = 4 * (Math.random() > 0.5 ? 1 : -1);
+}
+
+function drawPaddle(x, y, width, height) {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x, y, width, height);
+    ctx.strokeStyle = '#2c3e50';
+    ctx.strokeRect(x, y, width, height);
+}
+
+function drawBall(x, y, radius) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.strokeStyle = '#2c3e50';
+    ctx.stroke();
+    ctx.closePath();
+}
+
+function drawCenterLine() {
+    ctx.beginPath();
+    ctx.setLineDash([10, 10]);
+    ctx.moveTo(canvas.width / 2, 0);
+    ctx.lineTo(canvas.width / 2, canvas.height);
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+function drawGoals() {
+    // Player goal (left)
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, canvas.height);
+    ctx.strokeStyle = '#e74c3c';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.lineWidth = 1;
+
+    // Computer goal (right)
+    ctx.beginPath();
+    ctx.moveTo(canvas.width, 0);
+    ctx.lineTo(canvas.width, canvas.height);
+    ctx.strokeStyle = '#e74c3c';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.lineWidth = 1;
+}
+
+function collision(ball, paddle) {
+    return ball.x + ball.radius > paddle.x &&
+           ball.x - ball.radius < paddle.x + paddle.width &&
+           ball.y + ball.radius > paddle.y &&
+           ball.y - ball.radius < paddle.y + paddle.height;
+}
+
+function update() {
+    // Clear canvas
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Draw game elements
+    drawCenterLine();
+    drawGoals();
+    drawPaddle(playerPaddle.x, playerPaddle.y, playerPaddle.width, playerPaddle.height);
+    drawPaddle(computerPaddle.x, computerPaddle.y, computerPaddle.width, computerPaddle.height);
+    drawBall(ball.x, ball.y, ball.radius);
+
+    // Move player paddle
+    playerPaddle.y = mouseY;
+
+    // Keep player paddle in bounds
+    if (playerPaddle.y < 0) {
+        playerPaddle.y = 0;
+    } else if (playerPaddle.y + playerPaddle.height > canvas.height) {
+        playerPaddle.y = canvas.height - playerPaddle.height;
+    }
+
+    // Computer AI
+    const computerPaddleCenter = computerPaddle.y + computerPaddle.height / 2;
+    if (computerPaddleCenter < ball.y - 10) {
+        computerPaddle.dy = computerPaddle.speed;
+    } else if (computerPaddleCenter > ball.y + 10) {
+        computerPaddle.dy = -computerPaddle.speed;
+    } else {
+        computerPaddle.dy = 0;
+    }
+
+    // Move computer paddle
+    computerPaddle.y += computerPaddle.dy;
+
+    // Keep computer paddle in bounds
+    if (computerPaddle.y < 0) {
+        computerPaddle.y = 0;
+    } else if (computerPaddle.y + computerPaddle.height > canvas.height) {
+        computerPaddle.y = canvas.height - computerPaddle.height;
+    }
+
+    // Move ball
+    ball.x += ball.dx;
+    ball.y += ball.dy;
+
+    // Wall collision (top and bottom)
+    if (ball.y - ball.radius < 0 || ball.y + ball.radius > canvas.height) {
+        ball.dy = -ball.dy;
+    }
+
+    // Paddle collision
+    if (collision(ball, playerPaddle)) {
+        ball.dx = Math.abs(ball.dx) * 1.05; // Increase speed slightly
+        // Add some angle based on where ball hits paddle
+        const hitPos = (ball.y - (playerPaddle.y + playerPaddle.height / 2)) / (playerPaddle.height / 2);
+        ball.dy = hitPos * 5;
+    }
+
+    if (collision(ball, computerPaddle)) {
+        ball.dx = -Math.abs(ball.dx) * 1.05; // Increase speed slightly
+        // Add some angle based on where ball hits paddle
+        const hitPos = (ball.y - (computerPaddle.y + computerPaddle.height / 2)) / (computerPaddle.height / 2);
+        ball.dy = hitPos * 5;
+    }
+
+    // Score detection
+    if (ball.x - ball.radius < 0) {
+        // Computer scores
+        computerScore++;
+        computerScoreElement.textContent = `Computer: ${computerScore}`;
+        resetBall();
+    } else if (ball.x + ball.radius > canvas.width) {
+        // Player scores
+        playerScore++;
+        playerScoreElement.textContent = `Player: ${playerScore}`;
+        resetBall();
+    }
+
+    // Request next frame
+    requestAnimationFrame(update);
+}
+
+// Start the game
+resetGame();
+update();
+    </script>
+
+<script>
+// === GAMEZONE SOUND SYSTEM ===
+var gzMuted = false;
+var gzAudioCtx = null;
+
+function getAudioCtx() {
+  if (!gzAudioCtx) {
+    try { gzAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return gzAudioCtx;
+}
+
+function gzBeep(freq, dur, type, vol) {
+  if (gzMuted) return;
+  var ac = getAudioCtx();
+  if (!ac) return;
+  var osc = ac.createOscillator();
+  var gain = ac.createGain();
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq || 440, ac.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ac.currentTime + dur);
+  gain.gain.setValueAtTime((vol || 0.3), ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  osc.start(ac.currentTime);
+  osc.stop(ac.currentTime + dur);
+}
+
+function gzPlayScore() { gzBeep(800, 0.15, 'square', 0.2); setTimeout(function(){ gzBeep(1200, 0.2, 'square', 0.15); }, 100); }
+function gzPlayHit() { gzBeep(200, 0.1, 'sawtooth', 0.3); }
+function gzPlayDie() { gzBeep(400, 0.3, 'sawtooth', 0.4); setTimeout(function(){ gzBeep(200, 0.5, 'sawtooth', 0.3); }, 200); }
+function gzPlayJump() { gzBeep(600, 0.1, 'sine', 0.2); gzBeep(900, 0.15, 'sine', 0.15); }
+function gzPlayWin() { [500,600,700,900,1100].forEach(function(f,i){ setTimeout(function(){ gzBeep(f,0.2,'sine',0.25); },i*100); }); }
+function gzPlayClick() { gzBeep(600, 0.05, 'square', 0.15); }
+
+function toggleSound() {
+  gzMuted = !gzMuted;
+  document.getElementById('gzSnd').textContent = gzMuted ? '🔇' : '🔊';
+}
+
+function gzFlashScore(text) {
+  var el = document.getElementById('gzFlash');
+  if (!el) return;
+  el.textContent = text || '+SCORE!';
+  el.className = 'gz-score-flash show';
+  setTimeout(function(){ el.className = 'gz-score-flash hide'; }, 600);
+}
+<\/script>
+</body>
+</html>

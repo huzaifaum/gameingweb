@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Target Shooting Game</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #222;
+            color: white;
+            overflow: hidden;
+        }
+
+        .game-container {
+            text-align: center;
+            background-color: #333;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            max-width: 850px;
+        }
+
+        h1 {
+            color: #f8d347;
+            margin-top: 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-around;
+            margin: 10px 0;
+            font-size: 1.2em;
+            font-weight: bold;
+            background-color: #444;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .game-area {
+            position: relative;
+            margin: 0 auto;
+        }
+
+        canvas {
+            background-color: #1a1a1a;
+            border-radius: 5px;
+            display: block;
+            margin: 0 auto;
+            border: 3px solid #444;
+            cursor: none;
+        }
+
+        .crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        .crosshair::before, .crosshair::after {
+            content: '';
+            position: absolute;
+            background-color: rgba(255, 255, 255, 0.8);
+        }
+
+        .crosshair::before {
+            width: 2px;
+            height: 20px;
+            left: 9px;
+            top: 0;
+        }
+
+        .crosshair::after {
+            width: 20px;
+            height: 2px;
+            left: 0;
+            top: 9px;
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background-color: #f8d347;
+            color: #222;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #ffdf60;
+        }
+
+        .instructions {
+            flex: 100%;
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #aaa;
+        }
+    </style>
+</head>
+<body>
+<style>
+.gz-ui{position:fixed;top:10px;left:10px;z-index:99999;display:flex;gap:8px;align-items:center}
+.gz-back{padding:6px 14px;background:rgba(0,0,0,.7);border:1.5px solid #ffaa00;border-radius:50px;color:#ffaa00;font-family:monospace;font-size:11px;font-weight:700;cursor:pointer;text-decoration:none;display:flex;align-items:center;gap:5px;backdrop-filter:blur(10px);transition:all .2s;letter-spacing:1px}
+.gz-back:hover{background:rgba(0,0,0,.9);transform:translateX(-2px)}
+.gz-sound{width:34px;height:34px;background:rgba(0,0,0,.7);border:1.5px solid #ffaa00;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;backdrop-filter:blur(10px);transition:all .2s}
+.gz-sound:hover{background:rgba(0,0,0,.9)}
+.gz-score-flash{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:99998;font-family:"Orbitron",monospace;font-size:3rem;font-weight:900;color:#ffaa00;text-shadow:0 0 30px #ffaa00;pointer-events:none;opacity:0;transition:all .5s}
+.gz-score-flash.show{transform:translate(-50%,-50%) scale(1.2);opacity:1}
+.gz-score-flash.hide{transform:translate(-50%,-50%) scale(2);opacity:0}
+</style>
+<div class="gz-ui">
+  <a class="gz-back" onclick="history.back()" href="#">← BACK</a>
+  <div class="gz-sound" id="gzSnd" onclick="toggleSound()">🔊</div>
+</div>
+<div class="gz-score-flash" id="gzFlash">+SCORE!</div>
+
+    <div class="game-container">
+        <h1>Target Shooting</h1>
+        <div class="game-info">
+            <div class="score">Score: <span id="scoreValue">0</span></div>
+            <div class="ammo">Ammo: <span id="ammoValue">10</span>/10</div>
+            <div class="time">Time: <span id="timeValue">60</span>s</div>
+        </div>
+        <div class="game-area">
+            <canvas id="shootingCanvas" width="800" height="500"></canvas>
+            <div class="crosshair"></div>
+        </div>
+        <div class="controls">
+            <button id="startBtn">Start Game</button>
+            <button id="reloadBtn">Reload (R)</button>
+            <div class="instructions">
+                <p>Aim with mouse and click to shoot</p>
+                <p>Press R to reload</p>
+            </div>
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById('shootingCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreValue = document.getElementById('scoreValue');
+        const ammoValue = document.getElementById('ammoValue');
+        const timeValue = document.getElementById('timeValue');
+        const startBtn = document.getElementById('startBtn');
+        const reloadBtn = document.getElementById('reloadBtn');
+        const crosshair = document.querySelector('.crosshair');
+
+        // Game state
+        let score = 0;
+        let ammo = 10;
+        const maxAmmo = 10;
+        let timeLeft = 60;
+        let gameActive = false;
+        let gameInterval;
+        let timeInterval;
+        let targets = [];
+        let explosions = [];
+
+        // Mouse position
+        let mouseX = 0;
+        let mouseY = 0;
+
+        // Event listeners
+        canvas.addEventListener('mousemove', updateMousePosition);
+        canvas.addEventListener('click', shoot);
+        document.addEventListener('keydown', handleKeyDown);
+        startBtn.addEventListener('click', startGame);
+        reloadBtn.addEventListener('click', reload);
+
+        function updateMousePosition(e) {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+            
+            // Update crosshair position
+            crosshair.style.left = `${e.clientX}px`;
+            crosshair.style.top = `${e.clientY}px`;
+        }
+
+        function handleKeyDown(e) {
+            if (e.key.toLowerCase() === 'r') {
+                reload();
+            }
+        }
+
+        function startGame() {
+            if (gameActive) return;
+            
+            // Reset game state
+            score = 0;
+            ammo = maxAmmo;
+            timeLeft = 60;
+            targets = [];
+            explosions = [];
+            gameActive = true;
+            
+            // Update UI
+            scoreValue.textContent = score;
+            ammoValue.textContent = `${ammo}/${maxAmmo}`;
+            timeValue.textContent = timeLeft;
+            startBtn.disabled = true;
+            reloadBtn.disabled = false;
+            
+            // Start game loops
+            gameInterval = setInterval(updateGame, 1000/60); // 60 FPS
+            timeInterval = setInterval(updateTime, 1000);
+            
+            // Initial targets
+            spawnTarget();
+            setTimeout(spawnTarget, 1500);
+            setTimeout(spawnTarget, 3000);
+        }
+
+        function endGame() {
+            gameActive = false;
+            clearInterval(gameInterval);
+            clearInterval(timeInterval);
+            startBtn.disabled = false;
+            reloadBtn.disabled = true;
+            alert(`Game Over! Your score: ${score}`);
+        }
+
+        function updateTime() {
+            timeLeft--;
+            timeValue.textContent = timeLeft;
+            
+            if (timeLeft <= 0) {
+                endGame();
+            }
+        }
+
+        function spawnTarget() {
+            if (!gameActive) return;
+            
+            const size = Math.random() * 30 + 30; // 30-60px
+            const x = Math.random() * (canvas.width - size);
+            const y = Math.random() * (canvas.height - size * 2) + size;
+            const speed = Math.random() * 2 + 1;
+            const direction = Math.random() * Math.PI * 2;
+            
+            targets.push({
+                x, y, size,
+                speedX: Math.cos(direction) * speed,
+                speedY: Math.sin(direction) * speed,
+                health: 3,
+                type: Math.random() > 0.8 ? 'moving' : 'static'
+            });
+            
+            // Schedule next target spawn
+            const nextSpawn = Math.random() * 2000 + 1000; // 1-3 seconds
+            setTimeout(spawnTarget, nextSpawn);
+        }
+
+        function shoot() {
+            if (!gameActive || ammo <= 0) return;
+            
+            ammo--;
+            ammoValue.textContent = `${ammo}/${maxAmmo}`;
+            
+            // Check for hits
+            for (let i = targets.length - 1; i >= 0; i--) {
+                const target = targets[i];
+                const distance = Math.sqrt(
+                    Math.pow(mouseX - (target.x + target.size/2), 2) + 
+                    Math.pow(mouseY - (target.y + target.size/2), 2)
+                );
+                
+                if (distance < target.size/2) {
+                    // Hit the target
+                    target.health--;
+                    
+                    if (target.health <= 0) {
+                        // Target destroyed
+                        score += target.type === 'moving' ? 20 : 10;
+                        scoreValue.textContent = score;
+                        
+                        // Create explosion
+                        explosions.push({
+                            x: target.x + target.size/2,
+                            y: target.y + target.size/2,
+                            size: target.size,
+                            frame: 0
+                        });
+                        
+                        targets.splice(i, 1);
+                    }
+                    break;
+                }
+            }
+            
+            // Auto reload when empty
+            if (ammo <= 0) {
+                setTimeout(reload, 500);
+            }
+        }
+
+        function reload() {
+            if (!gameActive) return;
+            
+            ammo = maxAmmo;
+            ammoValue.textContent = `${ammo}/${maxAmmo}`;
+        }
+
+        function updateGame() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw background
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Update and draw targets
+            targets.forEach(target => {
+                // Move target if it's a moving one
+                if (target.type === 'moving') {
+                    target.x += target.speedX;
+                    target.y += target.speedY;
+                    
+                    // Bounce off walls
+                    if (target.x <= 0 || target.x + target.size >= canvas.width) {
+                        target.speedX *= -1;
+                        target.x = Math.max(0, Math.min(canvas.width - target.size, target.x));
+                    }
+                    if (target.y <= 0 || target.y + target.size >= canvas.height) {
+                        target.speedY *= -1;
+                        target.y = Math.max(0, Math.min(canvas.height - target.size, target.y));
+                    }
+                }
+                
+                // Draw target
+                ctx.fillStyle = target.type === 'moving' ? '#e74c3c' : '#3498db';
+                ctx.beginPath();
+                ctx.arc(
+                    target.x + target.size/2,
+                    target.y + target.size/2,
+                    target.size/2,
+                    0,
+                    Math.PI * 2
+                );
+                ctx.fill();
+                
+                // Draw health indicator
+                if (target.health < 3) {
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 16px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(
+                        '♥'.repeat(target.health),
+                        target.x + target.size/2,
+                        target.y + target.size/2 + 5
+                    );
+                }
+            });
+            
+            // Update and draw explosions
+            for (let i = explosions.length - 1; i >= 0; i--) {
+                const explosion = explosions[i];
+                explosion.frame++;
+                
+                const alpha = 1 - (explosion.frame / 20);
+                const size = explosion.size + explosion.frame * 2;
+                
+                ctx.fillStyle = `rgba(255, 165, 0, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(explosion.x, explosion.y, size/2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                if (explosion.frame >= 20) {
+                    explosions.splice(i, 1);
+                }
+            }
+            
+            // Draw ammo indicator
+            if (ammo <= 3) {
+                ctx.fillStyle = ammo === 0 ? '#f00' : '#f8d347';
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'right';
+                ctx.fillText(`AMMO: ${ammo}`, canvas.width - 20, 30);
+            }
+        }
+
+        // Initialize
+        reloadBtn.disabled = true;
+        updateGame();
+    </script>
+
+<script>
+// === GAMEZONE SOUND SYSTEM ===
+var gzMuted = false;
+var gzAudioCtx = null;
+
+function getAudioCtx() {
+  if (!gzAudioCtx) {
+    try { gzAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return gzAudioCtx;
+}
+
+function gzBeep(freq, dur, type, vol) {
+  if (gzMuted) return;
+  var ac = getAudioCtx();
+  if (!ac) return;
+  var osc = ac.createOscillator();
+  var gain = ac.createGain();
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq || 440, ac.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ac.currentTime + dur);
+  gain.gain.setValueAtTime((vol || 0.3), ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  osc.start(ac.currentTime);
+  osc.stop(ac.currentTime + dur);
+}
+
+function gzPlayScore() { gzBeep(800, 0.15, 'square', 0.2); setTimeout(function(){ gzBeep(1200, 0.2, 'square', 0.15); }, 100); }
+function gzPlayHit() { gzBeep(200, 0.1, 'sawtooth', 0.3); }
+function gzPlayDie() { gzBeep(400, 0.3, 'sawtooth', 0.4); setTimeout(function(){ gzBeep(200, 0.5, 'sawtooth', 0.3); }, 200); }
+function gzPlayJump() { gzBeep(600, 0.1, 'sine', 0.2); gzBeep(900, 0.15, 'sine', 0.15); }
+function gzPlayWin() { [500,600,700,900,1100].forEach(function(f,i){ setTimeout(function(){ gzBeep(f,0.2,'sine',0.25); },i*100); }); }
+function gzPlayClick() { gzBeep(600, 0.05, 'square', 0.15); }
+
+function toggleSound() {
+  gzMuted = !gzMuted;
+  document.getElementById('gzSnd').textContent = gzMuted ? '🔇' : '🔊';
+}
+
+function gzFlashScore(text) {
+  var el = document.getElementById('gzFlash');
+  if (!el) return;
+  el.textContent = text || '+SCORE!';
+  el.className = 'gz-score-flash show';
+  setTimeout(function(){ el.className = 'gz-score-flash hide'; }, 600);
+}
+<\/script>
+</body>
+</html>

@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ludo Game</title>
+    <style>
+        body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+    background-color: #f5f5f5;
+}
+
+.game-container {
+    text-align: center;
+    background-color: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+    max-width: 650px;
+}
+
+h1 {
+    color: #2c3e50;
+    margin-top: 0;
+    font-size: 2.5em;
+}
+
+.game-info {
+    display: flex;
+    justify-content: space-around;
+    margin: 10px 0;
+    font-size: 1.2em;
+    font-weight: bold;
+    background-color: #ecf0f1;
+    padding: 10px;
+    border-radius: 5px;
+}
+
+.game-board {
+    margin: 0 auto;
+}
+
+canvas {
+    background-color: #fff;
+    border-radius: 5px;
+    display: block;
+    margin: 0 auto;
+    border: 2px solid #bdc3c7;
+}
+
+.controls {
+    margin-top: 20px;
+}
+
+button {
+    background-color: #2c3e50;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 1em;
+    font-weight: bold;
+    transition: background-color 0.3s;
+}
+
+button:hover {
+    background-color: #1a252f;
+}
+
+button:disabled {
+    background-color: #95a5a6;
+    cursor: not-allowed;
+}
+
+.instructions {
+    margin-top: 10px;
+    font-size: 0.9em;
+    color: #7f8c8d;
+}
+    </style>
+</head>
+<body>
+<style>
+.gz-ui{position:fixed;top:10px;left:10px;z-index:99999;display:flex;gap:8px;align-items:center}
+.gz-back{padding:6px 14px;background:rgba(0,0,0,.7);border:1.5px solid #cc00cc;border-radius:50px;color:#cc00cc;font-family:monospace;font-size:11px;font-weight:700;cursor:pointer;text-decoration:none;display:flex;align-items:center;gap:5px;backdrop-filter:blur(10px);transition:all .2s;letter-spacing:1px}
+.gz-back:hover{background:rgba(0,0,0,.9);transform:translateX(-2px)}
+.gz-sound{width:34px;height:34px;background:rgba(0,0,0,.7);border:1.5px solid #cc00cc;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;backdrop-filter:blur(10px);transition:all .2s}
+.gz-sound:hover{background:rgba(0,0,0,.9)}
+.gz-score-flash{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:99998;font-family:"Orbitron",monospace;font-size:3rem;font-weight:900;color:#cc00cc;text-shadow:0 0 30px #cc00cc;pointer-events:none;opacity:0;transition:all .5s}
+.gz-score-flash.show{transform:translate(-50%,-50%) scale(1.2);opacity:1}
+.gz-score-flash.hide{transform:translate(-50%,-50%) scale(2);opacity:0}
+</style>
+<div class="gz-ui">
+  <a class="gz-back" onclick="history.back()" href="#">← BACK</a>
+  <div class="gz-sound" id="gzSnd" onclick="toggleSound()">🔊</div>
+</div>
+<div class="gz-score-flash" id="gzFlash">+SCORE!</div>
+
+    <div class="game-container">
+        <h1>Ludo</h1>
+        <div class="game-info">
+            <div class="player-turn">Current Turn: <span id="currentPlayer">Red</span></div>
+            <div class="dice-value">Dice: <span id="diceValue">-</span></div>
+        </div>
+        <div class="game-board">
+            <canvas id="ludoCanvas" width="600" height="600"></canvas>
+        </div>
+        <div class="controls">
+            <button id="rollDiceBtn">Roll Dice</button>
+            <div class="instructions">
+                <p>Click Roll Dice, then click on a piece to move</p>
+                <p>First to get all pieces home wins!</p>
+            </div>
+        </div>
+    </div>
+    <script>
+const canvas = document.getElementById('ludoCanvas');
+const ctx = canvas.getContext('2d');
+const currentPlayerElement = document.getElementById('currentPlayer');
+const diceValueElement = document.getElementById('diceValue');
+const rollDiceBtn = document.getElementById('rollDiceBtn');
+
+// Game constants
+const BOARD_SIZE = 600;
+const CELL_SIZE = BOARD_SIZE / 15;
+const PIECE_RADIUS = CELL_SIZE / 2 - 5;
+const COLORS = {
+    RED: '#e74c3c',
+    GREEN: '#2ecc71',
+    YELLOW: '#f1c40f',
+    BLUE: '#3498db',
+    WHITE: '#ecf0f1',
+    BLACK: '#2c3e50'
+};
+const PLAYER_ORDER = ['RED', 'GREEN', 'YELLOW', 'BLUE'];
+
+// Game state
+let currentPlayerIndex = 0;
+let diceValue = 0;
+let diceRolled = false;
+let pieces = [];
+let board = [];
+let winningPlayer = null;
+
+// Initialize game
+initGame();
+
+// Event listeners
+rollDiceBtn.addEventListener('click', rollDice);
+canvas.addEventListener('click', handleCanvasClick);
+
+function initGame() {
+    createBoard();
+    createPieces();
+    drawBoard();
+    updateUI();
+}
+
+function createBoard() {
+    // Create the Ludo board path
+    board = Array(15).fill().map(() => Array(15).fill(null));
+    
+    // Create paths for each player
+    createPlayerPath(0, 0, COLORS.RED);      // Red (top-left)
+    createPlayerPath(9, 0, COLORS.GREEN);    // Green (bottom-left)
+    createPlayerPath(9, 9, COLORS.YELLOW);   // Yellow (bottom-right)
+    createPlayerPath(0, 9, COLORS.BLUE);     // Blue (top-right)
+    
+    // Create home areas
+    createHomeArea(1, 1, COLORS.RED);
+    createHomeArea(10, 1, COLORS.GREEN);
+    createHomeArea(10, 10, COLORS.YELLOW);
+    createHomeArea(1, 10, COLORS.BLUE);
+    
+    // Create center
+    for (let i = 6; i < 9; i++) {
+        for (let j = 6; j < 9; j++) {
+            board[i][j] = { type: 'CENTER' };
+        }
+    }
+}
+
+function createPlayerPath(startX, startY, color) {
+    const path = [];
+    
+    // Horizontal right
+    for (let i = 0; i < 6; i++) {
+        board[startY][startX + i] = { type: 'PATH', color };
+        path.push({ x: startX + i, y: startY });
+    }
+    
+    // Vertical down
+    for (let i = 1; i < 6; i++) {
+        board[startY + i][startX + 5] = { type: 'PATH', color };
+        path.push({ x: startX + 5, y: startY + i });
+    }
+    
+    // Horizontal left to center
+    for (let i = 1; i < 6; i++) {
+        board[startY + 5][startX + 5 - i] = { type: 'PATH', color };
+        path.push({ x: startX + 5 - i, y: startY + 5 });
+    }
+    
+    // Add to center
+    board[startY + 5][startX] = { type: 'PATH', color };
+    path.push({ x: startX, y: startY + 5 });
+    
+    // Create home path
+    if (startX === 0 && startY === 0) { // Red
+        for (let i = 1; i <= 5; i++) {
+            board[i][i] = { type: 'HOME_PATH', color };
+        }
+    } else if (startX === 9 && startY === 0) { // Green
+        for (let i = 1; i <= 5; i++) {
+            board[5 + i][i] = { type: 'HOME_PATH', color };
+        }
+    } else if (startX === 9 && startY === 9) { // Yellow
+        for (let i = 1; i <= 5; i++) {
+            board[9 - i][9 - i] = { type: 'HOME_PATH', color };
+        }
+    } else if (startX === 0 && startY === 9) { // Blue
+        for (let i = 1; i <= 5; i++) {
+            board[9 - i][14 - (9 - i)] = { type: 'HOME_PATH', color };
+        }
+    }
+}
+
+function createHomeArea(x, y, color) {
+    for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+            board[y + i][x + j] = { type: 'HOME', color };
+        }
+    }
+}
+
+function createPieces() {
+    pieces = [];
+    
+    // Create pieces for each player
+    createPlayerPieces(0, 0, COLORS.RED);
+    createPlayerPieces(9, 0, COLORS.GREEN);
+    createPlayerPieces(9, 9, COLORS.YELLOW);
+    createPlayerPieces(0, 9, COLORS.BLUE);
+}
+
+function createPlayerPieces(x, y, color) {
+    for (let i = 0; i < 4; i++) {
+        pieces.push({
+            id: pieces.length,
+            color,
+            x: x + Math.floor(i / 2),
+            y: y + (i % 2),
+            position: 'HOME', // 'HOME', 'PATH', 'HOME_PATH', 'FINISHED'
+            pathIndex: -1,
+            homePathIndex: -1
+        });
+    }
+}
+
+function drawBoard() {
+    // Clear canvas
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Draw cells
+    for (let y = 0; y < 15; y++) {
+        for (let x = 0; x < 15; x++) {
+            const cell = board[y][x];
+            if (cell) {
+                drawCell(x, y, cell);
+            }
+        }
+    }
+    
+    // Draw pieces
+    pieces.forEach(piece => {
+        drawPiece(piece);
+    });
+}
+
+function drawCell(x, y, cell) {
+    const cellX = x * CELL_SIZE;
+    const cellY = y * CELL_SIZE;
+    
+    ctx.fillStyle = cell.color || COLORS.WHITE;
+    ctx.fillRect(cellX, cellY, CELL_SIZE, CELL_SIZE);
+    
+    ctx.strokeStyle = COLORS.BLACK;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cellX, cellY, CELL_SIZE, CELL_SIZE);
+    
+    // Draw special cell markers
+    if (cell.type === 'CENTER') {
+        ctx.fillStyle = COLORS.BLACK;
+        ctx.beginPath();
+        ctx.arc(
+            cellX + CELL_SIZE / 2,
+            cellY + CELL_SIZE / 2,
+            CELL_SIZE / 4,
+            0,
+            Math.PI * 2
+        );
+        ctx.fill();
+    }
+}
+
+function drawPiece(piece) {
+    const cellX = piece.x * CELL_SIZE;
+    const cellY = piece.y * CELL_SIZE;
+    
+    ctx.fillStyle = piece.color;
+    ctx.beginPath();
+    ctx.arc(
+        cellX + CELL_SIZE / 2,
+        cellY + CELL_SIZE / 2,
+        PIECE_RADIUS,
+        0,
+        Math.PI * 2
+    );
+    ctx.fill();
+    
+    ctx.strokeStyle = COLORS.BLACK;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+}
+
+function rollDice() {
+    if (diceRolled || winningPlayer) return;
+    
+    diceValue = Math.floor(Math.random() * 6) + 1;
+    diceRolled = true;
+    diceValueElement.textContent = diceValue;
+    rollDiceBtn.disabled = true;
+    
+    // Check if player has any possible moves
+    const currentPlayer = PLAYER_ORDER[currentPlayerIndex];
+    const playerPieces = pieces.filter(p => p.color === COLORS[currentPlayer]);
+    const hasValidMove = playerPieces.some(piece => canMovePiece(piece));
+    
+    if (!hasValidMove) {
+        setTimeout(() => {
+            nextTurn();
+        }, 1000);
+    }
+}
+
+function canMovePiece(piece) {
+    const currentPlayer = PLAYER_ORDER[currentPlayerIndex];
+    
+    if (piece.color !== COLORS[currentPlayer]) return false;
+    
+    // Piece in home can only move if dice is 6
+    if (piece.position === 'HOME') {
+        return diceValue === 6;
+    }
+    
+    // Piece on path or home path can always move unless it's about to finish
+    if (piece.position === 'PATH' || piece.position === 'HOME_PATH') {
+        // Check if piece can reach home
+        if (piece.position === 'HOME_PATH') {
+            const remainingSteps = 5 - piece.homePathIndex;
+            return diceValue <= remainingSteps;
+        }
+        return true;
+    }
+    
+    return false;
+}
+
+function handleCanvasClick(e) {
+    if (!diceRolled || winningPlayer) return;
+    
+    const rect = canvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    
+    // Convert click position to board coordinates
+    const boardX = Math.floor(clickX / CELL_SIZE);
+    const boardY = Math.floor(clickY / CELL_SIZE);
+    
+    // Find clicked piece
+    const clickedPiece = pieces.find(piece => 
+        piece.x === boardX && piece.y === boardY &&
+        piece.color === COLORS[PLAYER_ORDER[currentPlayerIndex]]
+    );
+    
+    if (clickedPiece && canMovePiece(clickedPiece)) {
+        movePiece(clickedPiece);
+    }
+}
+
+function movePiece(piece) {
+    const currentPlayer = PLAYER_ORDER[currentPlayerIndex];
+    
+    // Handle piece coming out of home
+    if (piece.position === 'HOME') {
+        piece.position = 'PATH';
+        piece.pathIndex = 0;
+        updatePiecePosition(piece);
+        nextTurn();
+        return;
+    }
+    
+    // Handle moving along path
+    if (piece.position === 'PATH') {
+        piece.pathIndex += diceValue;
+        
+        // Check if piece entered home path
+        if (piece.pathIndex >= 17) {
+            piece.position = 'HOME_PATH';
+            piece.homePathIndex = 0;
+            piece.pathIndex = -1;
+        }
+    }
+    
+    // Handle moving along home path
+    if (piece.position === 'HOME_PATH') {
+        piece.homePathIndex += diceValue;
+        
+        // Check if piece reached home
+        if (piece.homePathIndex >= 5) {
+            piece.position = 'FINISHED';
+            piece.homePathIndex = -1;
+            
+            // Check if player won
+            const playerPieces = pieces.filter(p => 
+                p.color === COLORS[currentPlayer] && p.position === 'FINISHED'
+            );
+            
+            if (playerPieces.length === 4) {
+                winningPlayer = currentPlayer;
+                updateUI();
+                return;
+            }
+        }
+    }
+    
+    updatePiecePosition(piece);
+    
+    // Check for captures
+    checkCaptures(piece);
+    
+    // If not 6, move to next player
+    if (diceValue !== 6) {
+        nextTurn();
+    } else {
+        // Allow another roll
+        diceRolled = false;
+        diceValue = 0;
+        diceValueElement.textContent = '-';
+        rollDiceBtn.disabled = false;
+    }
+}
+
+function updatePiecePosition(piece) {
+    const colorIndex = Object.values(COLORS).indexOf(piece.color);
+    const startX = [0, 9, 9, 0][colorIndex];
+    const startY = [0, 0, 9, 9][colorIndex];
+    
+    if (piece.position === 'PATH') {
+        const pathPositions = getPathPositions(startX, startY);
+        if (piece.pathIndex < pathPositions.length) {
+            const pos = pathPositions[piece.pathIndex];
+            piece.x = pos.x;
+            piece.y = pos.y;
+        }
+    } else if (piece.position === 'HOME_PATH') {
+        const homePathPositions = getHomePathPositions(startX, startY);
+        if (piece.homePathIndex < homePathPositions.length) {
+            const pos = homePathPositions[piece.homePathIndex];
+            piece.x = pos.x;
+            piece.y = pos.y;
+        }
+    } else if (piece.position === 'FINISHED') {
+        // Piece is finished, no position update needed
+    }
+    
+    drawBoard();
+}
+
+function getPathPositions(startX, startY) {
+    const positions = [];
+    
+    // Horizontal right
+    for (let x = startX; x < startX + 6; x++) {
+        positions.push({ x, y: startY });
+    }
+    
+    // Vertical down
+    for (let y = startY + 1; y < startY + 6; y++) {
+        positions.push({ x: startX + 5, y });
+    }
+    
+    // Horizontal left
+    for (let x = startX + 4; x >= startX; x--) {
+        positions.push({ x, y: startY + 5 });
+    }
+    
+    // Connect to center
+    positions.push({ x: startX, y: startY + 5 });
+    
+    return positions;
+}
+
+function getHomePathPositions(startX, startY) {
+    const positions = [];
+    
+    if (startX === 0 && startY === 0) { // Red
+        for (let i = 1; i <= 5; i++) {
+            positions.push({ x: i, y: i });
+        }
+    } else if (startX === 9 && startY === 0) { // Green
+        for (let i = 1; i <= 5; i++) {
+            positions.push({ x: i, y: 5 + i });
+        }
+    } else if (startX === 9 && startY === 9) { // Yellow
+        for (let i = 1; i <= 5; i++) {
+            positions.push({ x: 9 - i, y: 9 - i });
+        }
+    } else if (startX === 0 && startY === 9) { // Blue
+        for (let i = 1; i <= 5; i++) {
+            positions.push({ x: 14 - (9 - i), y: 9 - i });
+        }
+    }
+    
+    return positions;
+}
+
+function checkCaptures(movedPiece) {
+    // Check if piece landed on another piece
+    const otherPieces = pieces.filter(p => 
+        p.id !== movedPiece.id && 
+        p.x === movedPiece.x && 
+        p.y === movedPiece.y &&
+        p.position === 'PATH' &&
+        p.color !== movedPiece.color
+    );
+    
+    // Send other pieces back home
+    otherPieces.forEach(piece => {
+        piece.position = 'HOME';
+        piece.pathIndex = -1;
+        piece.homePathIndex = -1;
+        
+        // Find home position for this piece
+        const colorIndex = Object.values(COLORS).indexOf(piece.color);
+        const startX = [0, 9, 9, 0][colorIndex];
+        const startY = [0, 0, 9, 9][colorIndex];
+        
+        // Find first available home spot
+        for (let i = 0; i < 4; i++) {
+            const homeX = startX + Math.floor(i / 2);
+            const homeY = startY + (i % 2);
+            
+            const isSpotOccupied = pieces.some(p => 
+                p.x === homeX && p.y === homeY && p.position === 'HOME'
+            );
+            
+            if (!isSpotOccupied) {
+                piece.x = homeX;
+                piece.y = homeY;
+                break;
+            }
+        }
+    });
+    
+    if (otherPieces.length > 0) {
+        drawBoard();
+    }
+}
+
+function nextTurn() {
+    currentPlayerIndex = (currentPlayerIndex + 1) % 4;
+    diceRolled = false;
+    diceValue = 0;
+    diceValueElement.textContent = '-';
+    rollDiceBtn.disabled = false;
+    updateUI();
+}
+
+function updateUI() {
+    currentPlayerElement.textContent = winningPlayer || PLAYER_ORDER[currentPlayerIndex];
+    currentPlayerElement.style.color = COLORS[winningPlayer || PLAYER_ORDER[currentPlayerIndex]];
+    
+    if (winningPlayer) {
+        rollDiceBtn.disabled = true;
+        rollDiceBtn.textContent = `${winningPlayer} Wins!`;
+    }
+}
+    </script>
+
+<script>
+// === GAMEZONE SOUND SYSTEM ===
+var gzMuted = false;
+var gzAudioCtx = null;
+
+function getAudioCtx() {
+  if (!gzAudioCtx) {
+    try { gzAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return gzAudioCtx;
+}
+
+function gzBeep(freq, dur, type, vol) {
+  if (gzMuted) return;
+  var ac = getAudioCtx();
+  if (!ac) return;
+  var osc = ac.createOscillator();
+  var gain = ac.createGain();
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq || 440, ac.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ac.currentTime + dur);
+  gain.gain.setValueAtTime((vol || 0.3), ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  osc.start(ac.currentTime);
+  osc.stop(ac.currentTime + dur);
+}
+
+function gzPlayScore() { gzBeep(800, 0.15, 'square', 0.2); setTimeout(function(){ gzBeep(1200, 0.2, 'square', 0.15); }, 100); }
+function gzPlayHit() { gzBeep(200, 0.1, 'sawtooth', 0.3); }
+function gzPlayDie() { gzBeep(400, 0.3, 'sawtooth', 0.4); setTimeout(function(){ gzBeep(200, 0.5, 'sawtooth', 0.3); }, 200); }
+function gzPlayJump() { gzBeep(600, 0.1, 'sine', 0.2); gzBeep(900, 0.15, 'sine', 0.15); }
+function gzPlayWin() { [500,600,700,900,1100].forEach(function(f,i){ setTimeout(function(){ gzBeep(f,0.2,'sine',0.25); },i*100); }); }
+function gzPlayClick() { gzBeep(600, 0.05, 'square', 0.15); }
+
+function toggleSound() {
+  gzMuted = !gzMuted;
+  document.getElementById('gzSnd').textContent = gzMuted ? '🔇' : '🔊';
+}
+
+function gzFlashScore(text) {
+  var el = document.getElementById('gzFlash');
+  if (!el) return;
+  el.textContent = text || '+SCORE!';
+  el.className = 'gz-score-flash show';
+  setTimeout(function(){ el.className = 'gz-score-flash hide'; }, 600);
+}
+<\/script>
+</body>
+</html>

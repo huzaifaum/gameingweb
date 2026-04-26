@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flappy Bird</title>
+    <style>
+        .game-container {
+    text-align: center;
+    margin: 20px auto;
+    max-width: 400px;
+}
+
+#game-canvas {
+    background-color: #87CEEB;
+    border: 2px solid #333;
+    display: block;
+    margin: 0 auto;
+}
+
+.controls {
+    margin-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+button {
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+button:hover {
+    background-color: #45a049;
+}
+    </style>
+</head>
+<body>
+<style>
+.gz-ui{position:fixed;top:10px;left:10px;z-index:99999;display:flex;gap:8px;align-items:center}
+.gz-back{padding:6px 14px;background:rgba(0,0,0,.7);border:1.5px solid #ffdd00;border-radius:50px;color:#ffdd00;font-family:monospace;font-size:11px;font-weight:700;cursor:pointer;text-decoration:none;display:flex;align-items:center;gap:5px;backdrop-filter:blur(10px);transition:all .2s;letter-spacing:1px}
+.gz-back:hover{background:rgba(0,0,0,.9);transform:translateX(-2px)}
+.gz-sound{width:34px;height:34px;background:rgba(0,0,0,.7);border:1.5px solid #ffdd00;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;backdrop-filter:blur(10px);transition:all .2s}
+.gz-sound:hover{background:rgba(0,0,0,.9)}
+.gz-score-flash{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:99998;font-family:"Orbitron",monospace;font-size:3rem;font-weight:900;color:#ffdd00;text-shadow:0 0 30px #ffdd00;pointer-events:none;opacity:0;transition:all .5s}
+.gz-score-flash.show{transform:translate(-50%,-50%) scale(1.2);opacity:1}
+.gz-score-flash.hide{transform:translate(-50%,-50%) scale(2);opacity:0}
+</style>
+<div class="gz-ui">
+  <a class="gz-back" onclick="history.back()" href="#">← BACK</a>
+  <div class="gz-sound" id="gzSnd" onclick="toggleSound()">🔊</div>
+</div>
+<div class="gz-score-flash" id="gzFlash">+SCORE!</div>
+
+    <div class="game-container">
+        <h2>Flappy Bird</h2>
+        <canvas id="game-canvas" width="400" height="600"></canvas>
+        <div class="controls">
+            <span>Score: <span id="score">0</span></span>
+            <button id="start-btn">Start Game</button>
+        </div>
+    </div>
+    <script >
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+const startBtn = document.getElementById('start-btn');
+const scoreDisplay = document.getElementById('score');
+
+let score = 0;
+let gameRunning = false;
+let animationId;
+
+// Bird
+const bird = {
+    x: 100,
+    y: canvas.height / 2,
+    width: 30,
+    height: 30,
+    velocity: 0,
+    gravity: 0.5,
+    jump: -10,
+    color: '#FFD700'
+};
+
+// Pipes
+const pipes = [];
+const pipeWidth = 60;
+const pipeGap = 150;
+const pipeSpeed = 2;
+let pipeTimer = 0;
+const pipeInterval = 1500;
+
+// Draw bird
+function drawBird() {
+    ctx.fillStyle = bird.color;
+    ctx.fillRect(bird.x, bird.y, bird.width, bird.height);
+}
+
+// Draw pipes
+function drawPipes() {
+    ctx.fillStyle = '#008000';
+    pipes.forEach(pipe => {
+        ctx.fillRect(pipe.x, 0, pipe.width, pipe.topHeight);
+        ctx.fillRect(pipe.x, pipe.bottomY, pipe.width, canvas.height - pipe.bottomY);
+    });
+}
+
+// Update game state
+function update() {
+    // Update bird
+    bird.velocity += bird.gravity;
+    bird.y += bird.velocity;
+
+    // Check if bird hits ground or ceiling
+    if (bird.y + bird.height > canvas.height || bird.y < 0) {
+        gameOver();
+    }
+
+    // Generate pipes
+    pipeTimer += 16; // assuming 60fps
+    if (pipeTimer > pipeInterval) {
+        pipeTimer = 0;
+        const topHeight = Math.floor(Math.random() * (canvas.height - pipeGap - 100)) + 50;
+        pipes.push({
+            x: canvas.width,
+            width: pipeWidth,
+            topHeight: topHeight,
+            bottomY: topHeight + pipeGap,
+            passed: false
+        });
+    }
+
+    // Move pipes
+    for (let i = pipes.length - 1; i >= 0; i--) {
+        pipes[i].x -= pipeSpeed;
+
+        // Check collision
+        if (bird.x + bird.width > pipes[i].x && 
+            bird.x < pipes[i].x + pipes[i].width &&
+            (bird.y < pipes[i].topHeight || 
+             bird.y + bird.height > pipes[i].bottomY)) {
+            gameOver();
+        }
+
+        // Check if pipe passed
+        if (!pipes[i].passed && bird.x > pipes[i].x + pipes[i].width) {
+            pipes[i].passed = true;
+            score++;
+            scoreDisplay.textContent = score;
+        }
+
+        // Remove off-screen pipes
+        if (pipes[i].x + pipes[i].width < 0) {
+            pipes.splice(i, 1);
+        }
+    }
+}
+
+function gameOver() {
+    gameRunning = false;
+    cancelAnimationFrame(animationId);
+    alert(`Game Over! Your score: ${score}`);
+}
+
+function jump() {
+    if (gameRunning) {
+        bird.velocity = bird.jump;
+    }
+}
+
+// Game loop
+function gameLoop() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    if (gameRunning) {
+        update();
+    }
+    
+    drawPipes();
+    drawBird();
+    
+    animationId = requestAnimationFrame(gameLoop);
+}
+
+// Start game
+startBtn.addEventListener('click', () => {
+    if (!gameRunning) {
+        gameRunning = true;
+        score = 0;
+        scoreDisplay.textContent = score;
+        bird.y = canvas.height / 2;
+        bird.velocity = 0;
+        pipes.length = 0;
+        pipeTimer = 0;
+    }
+});
+
+// Click or space to jump
+canvas.addEventListener('click', jump);
+document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+        jump();
+    }
+});
+
+// Initialize game
+gameLoop();
+    </script>
+
+<script>
+// === GAMEZONE SOUND SYSTEM ===
+var gzMuted = false;
+var gzAudioCtx = null;
+
+function getAudioCtx() {
+  if (!gzAudioCtx) {
+    try { gzAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return gzAudioCtx;
+}
+
+function gzBeep(freq, dur, type, vol) {
+  if (gzMuted) return;
+  var ac = getAudioCtx();
+  if (!ac) return;
+  var osc = ac.createOscillator();
+  var gain = ac.createGain();
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq || 440, ac.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ac.currentTime + dur);
+  gain.gain.setValueAtTime((vol || 0.3), ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  osc.start(ac.currentTime);
+  osc.stop(ac.currentTime + dur);
+}
+
+function gzPlayScore() { gzBeep(800, 0.15, 'square', 0.2); setTimeout(function(){ gzBeep(1200, 0.2, 'square', 0.15); }, 100); }
+function gzPlayHit() { gzBeep(200, 0.1, 'sawtooth', 0.3); }
+function gzPlayDie() { gzBeep(400, 0.3, 'sawtooth', 0.4); setTimeout(function(){ gzBeep(200, 0.5, 'sawtooth', 0.3); }, 200); }
+function gzPlayJump() { gzBeep(600, 0.1, 'sine', 0.2); gzBeep(900, 0.15, 'sine', 0.15); }
+function gzPlayWin() { [500,600,700,900,1100].forEach(function(f,i){ setTimeout(function(){ gzBeep(f,0.2,'sine',0.25); },i*100); }); }
+function gzPlayClick() { gzBeep(600, 0.05, 'square', 0.15); }
+
+function toggleSound() {
+  gzMuted = !gzMuted;
+  document.getElementById('gzSnd').textContent = gzMuted ? '🔇' : '🔊';
+}
+
+function gzFlashScore(text) {
+  var el = document.getElementById('gzFlash');
+  if (!el) return;
+  el.textContent = text || '+SCORE!';
+  el.className = 'gz-score-flash show';
+  setTimeout(function(){ el.className = 'gz-score-flash hide'; }, 600);
+}
+<\/script>
+</body>
+</html>

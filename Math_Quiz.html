@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Quiz</title>
+    <style>
+.game-container {
+    background-color: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    padding: 20px;
+    margin: 20px auto;
+    max-width: 600px;
+}
+
+#math-quiz-question {
+    font-size: 24px;
+    text-align: center;
+    margin: 20px 0;
+}
+
+#math-quiz-options {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+#math-quiz-options button {
+    width: 60px;
+    height: 60px;
+    font-size: 20px;
+    margin: 5px;
+}
+
+#math-quiz-feedback {
+    text-align: center;
+    font-weight: bold;
+    margin: 10px;
+    min-height: 24px;
+}
+
+#math-quiz-stats {
+    display: flex;
+    justify-content: space-around;
+    margin: 15px 0;
+}
+
+button {
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 16px;
+    margin: 5px;
+}
+
+button:hover {
+    background-color: #45a049;
+}
+    </style>
+    </head>
+<body>
+<style>
+.gz-ui{position:fixed;top:10px;left:10px;z-index:99999;display:flex;gap:8px;align-items:center}
+.gz-back{padding:6px 14px;background:rgba(0,0,0,.7);border:1.5px solid #0099ff;border-radius:50px;color:#0099ff;font-family:monospace;font-size:11px;font-weight:700;cursor:pointer;text-decoration:none;display:flex;align-items:center;gap:5px;backdrop-filter:blur(10px);transition:all .2s;letter-spacing:1px}
+.gz-back:hover{background:rgba(0,0,0,.9);transform:translateX(-2px)}
+.gz-sound{width:34px;height:34px;background:rgba(0,0,0,.7);border:1.5px solid #0099ff;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;backdrop-filter:blur(10px);transition:all .2s}
+.gz-sound:hover{background:rgba(0,0,0,.9)}
+.gz-score-flash{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:99998;font-family:"Orbitron",monospace;font-size:3rem;font-weight:900;color:#0099ff;text-shadow:0 0 30px #0099ff;pointer-events:none;opacity:0;transition:all .5s}
+.gz-score-flash.show{transform:translate(-50%,-50%) scale(1.2);opacity:1}
+.gz-score-flash.hide{transform:translate(-50%,-50%) scale(2);opacity:0}
+</style>
+<div class="gz-ui">
+  <a class="gz-back" onclick="history.back()" href="#">← BACK</a>
+  <div class="gz-sound" id="gzSnd" onclick="toggleSound()">🔊</div>
+</div>
+<div class="gz-score-flash" id="gzFlash">+SCORE!</div>
+
+    <div class="game-container">
+        <h2>Math Quiz</h2>
+        <p>Solve the math problem as quickly as you can!</p>
+        <div id="math-quiz-question"></div>
+        <div id="math-quiz-options"></div>
+        <div id="math-quiz-feedback"></div>
+        <div id="math-quiz-stats">
+            <span>Score: <span id="math-quiz-score">0</span></span>
+            <span>Time: <span id="math-quiz-time">0</span>s</span>
+        </div>
+        <button onclick="mathQuizNewGame()">New Problem</button>
+    </div>
+    <script >
+let mathAnswer;
+let mathQuizScore = 0;
+let mathQuizTime = 0;
+let mathQuizTimer;
+
+function mathQuizNewGame() {
+    clearInterval(mathQuizTimer);
+    mathQuizTime = 0;
+    document.getElementById('math-quiz-time').textContent = '0';
+    
+    // Generate random math problem
+    const num1 = Math.floor(Math.random() * 10) + 1;
+    const num2 = Math.floor(Math.random() * 10) + 1;
+    const operators = ['+', '-', '*'];
+    const operator = operators[Math.floor(Math.random() * operators.length)];
+    
+    let question = '';
+    switch (operator) {
+        case '+':
+            question = `${num1} + ${num2}`;
+            mathAnswer = num1 + num2;
+            break;
+        case '-':
+            question = `${num1} - ${num2}`;
+            mathAnswer = num1 - num2;
+            break;
+        case '*':
+            question = `${num1} × ${num2}`;
+            mathAnswer = num1 * num2;
+            break;
+    }
+    
+    document.getElementById('math-quiz-question').textContent = question;
+    document.getElementById('math-quiz-feedback').textContent = '';
+    
+    // Generate options (correct answer + 3 random)
+    const options = [mathAnswer];
+    while (options.length < 4) {
+        const randomOption = Math.floor(Math.random() * 20) - 5; // Range -5 to 15
+        if (!options.includes(randomOption)) {
+            options.push(randomOption);
+        }
+    }
+    
+    // Shuffle options
+    options.sort(() => Math.random() - 0.5);
+    
+    // Display options
+    const optionsContainer = document.getElementById('math-quiz-options');
+    optionsContainer.innerHTML = '';
+    
+    options.forEach(option => {
+        const button = document.createElement('button');
+        button.textContent = option;
+        button.onclick = function() {
+            checkMathAnswer(option);
+        };
+        optionsContainer.appendChild(button);
+    });
+    
+    // Start timer
+    mathQuizTimer = setInterval(() => {
+        mathQuizTime++;
+        document.getElementById('math-quiz-time').textContent = mathQuizTime;
+    }, 1000);
+}
+
+function checkMathAnswer(selectedAnswer) {
+    clearInterval(mathQuizTimer);
+    
+    if (selectedAnswer === mathAnswer) {
+        mathQuizScore++;
+        document.getElementById('math-quiz-score').textContent = mathQuizScore;
+        document.getElementById('math-quiz-feedback').textContent = 'Correct!';
+        document.getElementById('math-quiz-feedback').style.color = 'green';
+    } else {
+        document.getElementById('math-quiz-feedback').textContent = `Wrong! The answer was ${mathAnswer}`;
+        document.getElementById('math-quiz-feedback').style.color = 'red';
+    }
+    
+    setTimeout(mathQuizNewGame, 1500);
+}
+
+// Initialize Math Quiz
+mathQuizNewGame();
+    </script>
+
+<script>
+// === GAMEZONE SOUND SYSTEM ===
+var gzMuted = false;
+var gzAudioCtx = null;
+
+function getAudioCtx() {
+  if (!gzAudioCtx) {
+    try { gzAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return gzAudioCtx;
+}
+
+function gzBeep(freq, dur, type, vol) {
+  if (gzMuted) return;
+  var ac = getAudioCtx();
+  if (!ac) return;
+  var osc = ac.createOscillator();
+  var gain = ac.createGain();
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  osc.type = type || 'sine';
+  osc.frequency.setValueAtTime(freq || 440, ac.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ac.currentTime + dur);
+  gain.gain.setValueAtTime((vol || 0.3), ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  osc.start(ac.currentTime);
+  osc.stop(ac.currentTime + dur);
+}
+
+function gzPlayScore() { gzBeep(800, 0.15, 'square', 0.2); setTimeout(function(){ gzBeep(1200, 0.2, 'square', 0.15); }, 100); }
+function gzPlayHit() { gzBeep(200, 0.1, 'sawtooth', 0.3); }
+function gzPlayDie() { gzBeep(400, 0.3, 'sawtooth', 0.4); setTimeout(function(){ gzBeep(200, 0.5, 'sawtooth', 0.3); }, 200); }
+function gzPlayJump() { gzBeep(600, 0.1, 'sine', 0.2); gzBeep(900, 0.15, 'sine', 0.15); }
+function gzPlayWin() { [500,600,700,900,1100].forEach(function(f,i){ setTimeout(function(){ gzBeep(f,0.2,'sine',0.25); },i*100); }); }
+function gzPlayClick() { gzBeep(600, 0.05, 'square', 0.15); }
+
+function toggleSound() {
+  gzMuted = !gzMuted;
+  document.getElementById('gzSnd').textContent = gzMuted ? '🔇' : '🔊';
+}
+
+function gzFlashScore(text) {
+  var el = document.getElementById('gzFlash');
+  if (!el) return;
+  el.textContent = text || '+SCORE!';
+  el.className = 'gz-score-flash show';
+  setTimeout(function(){ el.className = 'gz-score-flash hide'; }, 600);
+}
+<\/script>
+</body>
+</html>
